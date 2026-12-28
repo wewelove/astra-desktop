@@ -1,0 +1,12 @@
+[package]
+name = "astra-command"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 统一命令模型：CommandId、参数 Schema、权限、上下文、返回、错误、超时"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core.workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "astra-plugin"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 插件管理内核：插件模型、发现、Manifest 校验、生命周期、安装记录（P2）"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core.workspace = true
+serde.workspace = true

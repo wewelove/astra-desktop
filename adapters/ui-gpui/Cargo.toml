@@ -1,0 +1,22 @@
+[package]
+name = "ui-gpui"
+version.workspace = true
+edition.workspace = true
+description = "GPUI Kit UI adapter for Astra Desktop (all GPUI-dependent code lives here)"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui-kit = { workspace = true }
+gpui-shell = { workspace = true }
+astra-application.workspace = true
+astra-host-api = { workspace = true }
+astra-shell-ui = { workspace = true }
+astra-core = { workspace = true }
+astra-plugin-permissions = { workspace = true }
+astra-storage = { workspace = true }
+astra-command = { workspace = true }
+serde_json = { workspace = true }
+tracing = "0.1"

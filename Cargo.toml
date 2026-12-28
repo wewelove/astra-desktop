@@ -1,0 +1,106 @@
+[workspace]
+members = [
+    "apps/desktop",
+    "apps/plugin-host",
+    "apps/plugin-tools",
+    "adapters/ui-gpui",
+    "crates/astra-core",
+    "crates/astra-application",
+    "crates/astra-config",
+    "crates/astra-diagnostics",
+    "crates/astra-event",
+    "crates/astra-command",
+    "crates/astra-storage",
+    "crates/astra-workspace",
+    "crates/astra-plugin",
+    "crates/astra-plugin-permissions",
+    "crates/astra-host-api",
+    "crates/astra-shell-ui",
+    "crates/astra-plugin-process",
+    "crates/astra-plugin-install",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+gpui-kit = "=1.0.0"
+gpui-shell = "=1.0.0"
+astra-core = { path = "crates/astra-core" }
+astra-application = { path = "crates/astra-application" }
+astra-config = { path = "crates/astra-config" }
+astra-diagnostics = { path = "crates/astra-diagnostics" }
+astra-event = { path = "crates/astra-event" }
+astra-command = { path = "crates/astra-command" }
+astra-storage = { path = "crates/astra-storage" }
+astra-workspace = { path = "crates/astra-workspace" }
+astra-plugin = { path = "crates/astra-plugin" }
+astra-plugin-permissions = { path = "crates/astra-plugin-permissions" }
+astra-host-api = { path = "crates/astra-host-api" }
+astra-shell-ui = { path = "crates/astra-shell-ui" }
+astra-plugin-process = { path = "crates/astra-plugin-process" }
+astra-plugin-install = { path = "crates/astra-plugin-install" }
+astra-plugin-tools = { path = "apps/plugin-tools" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+# 统一 lint（P1-01）：所有 crate 通过 `[lints] workspace = true` 继承。
+# 只启用稳定且低噪音的 lint，避免 clippy 因 pedantic 大量告警而失去可执行性。
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# 过渡期声明：核心 crate 在 workspace.dependencies 中集中声明，但首个子任务
+# 可能尚无消费者。P1-03 起逐步接入后此警告自然无需抑制。
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
+[package]
+name = "astra-desktop"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop - Modular Monolith Rust desktop application (GPUI Kit 1.0 + GPUI Shell)"
+publish = false
+
+[lints]
+workspace = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+
+# cargo-packager configuration for building installers
+[package.metadata.packager]
+product_name = "Astra Desktop"
+identifier = "com.astra.desktop"
+version = "0.1.0"
+category = "DeveloperTool"
+description = "Astra Desktop - Rust desktop application built with GPUI Kit 1.0"
+long_description = """
+Astra Desktop is a modular monolith desktop application built with:
+- Rust backend (GPUI-free Application/Core layers)
+- GPUI Kit 1.0 + GPUI Shell for UI rendering
+- TCP loopback IPC for process plugins
+- Permission-based plugin system with audit trail
+"""
+homepage = "https://github.com/astra-desktop/astra-desktop"
+authors = ["Astra Team"]
+publisher = "Astra Team"
+
+# Binaries to package (objects with path and optional main flag)
+binaries = [
+    { path = "astra-desktop", main = true },
+    { path = "astra-plugin-host", main = false },
+    { path = "astra-plugin-tools", main = false }
+]
+
+# Directory containing the binaries (relative to out_dir or absolute)
+binaries_dir = "target/release"

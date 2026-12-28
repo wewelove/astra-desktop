@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "com.astra.my-plugin",
+  "display_name": "My Plugin",
+  "category": "workspace",
+  "plugin_type": "gpui-shell",
+  "version": "1.0.0",
+  "astra_api": "0.1",
+  "permissions": ["plugin.info"],
+  "contributions": {
+    "panels": {}
+  },
+  "dependencies": {}
+}

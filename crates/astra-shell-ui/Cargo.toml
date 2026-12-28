@@ -1,0 +1,15 @@
+[package]
+name = "astra-shell-ui"
+version.workspace = true
+edition.workspace = true
+description = "Astra Shell UI contributions & workspace panel persistence (P5): pure Rust, no GPUI. Consumed by adapters/ui-gpui."
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core = { workspace = true }
+astra-workspace = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }

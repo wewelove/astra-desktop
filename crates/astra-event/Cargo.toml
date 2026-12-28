@@ -1,0 +1,12 @@
+[package]
+name = "astra-event"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 应用内部事件契约、订阅取消与有界分发"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core.workspace = true

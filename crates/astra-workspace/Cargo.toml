@@ -1,0 +1,14 @@
+[package]
+name = "astra-workspace"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 工作区模型：Workspace DTO、基础布局节点、保存/加载/激活"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

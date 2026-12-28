@@ -1,0 +1,12 @@
+[package]
+name = "astra-plugin-permissions"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 插件权限管理：权限分类、声明、授权、策略检查、撤销与审计（P3）"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true

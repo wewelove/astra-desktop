@@ -1,0 +1,14 @@
+/target/
+/docs/gpui-kit/
+/docs/gpui-kit-showcases/
+/docs/gpui-fast/
+/docs/gpui-mobile/
+/docs/nsh/
+**/*.rs.bak
+*.log
+.env
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store

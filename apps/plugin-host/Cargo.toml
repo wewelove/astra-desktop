@@ -1,0 +1,13 @@
+[package]
+name = "astra-plugin-host"
+version.workspace = true
+edition.workspace = true
+description = "Astra out-of-process plugin host binary (P6-03). IPC transport backend pending ADR confirmation; protocol layer is implemented and testable."
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-plugin-process = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "com.astra.my-process-plugin",
+  "display_name": "My Process Plugin",
+  "category": "utility",
+  "plugin_type": "out-of-process",
+  "version": "1.0.0",
+  "astra_api": "0.1",
+  "permissions": ["plugin.info"],
+  "contributions": {},
+  "dependencies": {}
+}

@@ -1,0 +1,14 @@
+[package]
+name = "astra-plugin-tools"
+version.workspace = true
+edition.workspace = true
+description = "Astra plugin developer tools (P7-02): manifest validation, API compatibility, permission inspection, checksum."
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-plugin = { workspace = true }
+astra-plugin-install = { workspace = true }
+serde_json = { workspace = true }

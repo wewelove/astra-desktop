@@ -1,0 +1,12 @@
+[package]
+name = "astra-storage"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 数据目录、配置/缓存/插件数据/工作区数据目录与迁移机制"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core.workspace = true

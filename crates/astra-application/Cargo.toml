@@ -1,0 +1,11 @@
+[package]
+name = "astra-application"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 应用用例与服务协调层（启动/关闭编排契约）"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

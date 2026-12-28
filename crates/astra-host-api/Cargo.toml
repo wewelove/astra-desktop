@@ -1,0 +1,14 @@
+[package]
+name = "astra-host-api"
+version.workspace = true
+edition.workspace = true
+description = "Astra Host API bridge layer (P4): pure Rust, no GPUI. Defines HostApi trait + default implementation; consumed by adapters/ui-gpui when registering the `astra` HostModule."
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-plugin-permissions = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }

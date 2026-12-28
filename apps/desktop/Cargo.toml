@@ -1,0 +1,20 @@
+[package]
+name = "astra-desktop-app"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop application binary (Composition Root / bootstrap)"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "astra-desktop"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = { workspace = true }
+gpui-shell = { workspace = true }
+ui-gpui = { path = "../../adapters/ui-gpui" }
+tracing = "0.1"
+tracing-subscriber = "0.3"

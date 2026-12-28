@@ -1,0 +1,12 @@
+[package]
+name = "astra-core"
+version.workspace = true
+edition.workspace = true
+description = "Astra Desktop 基础类型层：ID、通用类型（禁止 UI/OS 依赖）"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }

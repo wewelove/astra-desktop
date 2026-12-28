@@ -1,0 +1,15 @@
+[package]
+name = "astra-plugin-install"
+version.workspace = true
+edition.workspace = true
+description = "Astra plugin local install / uninstall / upgrade / rollback with integrity and compatibility checks (P7-03). Pure Rust, no GPUI."
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+astra-core = { workspace = true }
+astra-plugin = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }

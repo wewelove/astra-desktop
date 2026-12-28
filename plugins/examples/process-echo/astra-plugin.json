@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "com.astra.process-echo",
+  "display_name": "Process Echo (Out-of-process example)",
+  "category": "utility",
+  "plugin_type": "out-of-process",
+  "version": "1.0.0",
+  "astra_api": "0.1",
+  "permissions": ["plugin.info"],
+  "contributions": {}
+}

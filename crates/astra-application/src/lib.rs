@@ -1,16 +1,24 @@
 //! Astra Desktop 应用用例与服务协调层。
 //!
-//! 本 crate 承载启动/关闭编排契约（Startup Orchestration）。
-//! P1-02 阶段只定义阶段枚举与顺序（可单元测试），**不依赖**任何尚未实现的
-//! 核心服务（config/storage/platform/plugin 等）；P1-03~P1-08 完成核心模块后，
-//! 再在后续阶段接入真实服务实现。
+//! 本 crate 承载启动/关闭编排（Startup Orchestration）与应用服务容器
+//! （[`StartupContext`]）。阶段顺序严格来自 `实施规划.md` §8.2 P1-02；
+//! 编排把各核心模块（diagnostics / config / storage / event / workspace）
+//! 绑定到真实初始化与关闭用例（§8.3 P1 交付物）。
 //!
-//! 阶段顺序严格来自 `实施规划.md` §8.2 P1-02。
+//! 架构约束（§1.3、§2.3）：不依赖 GPUI / GPUI Kit / GPUI Shell，不持有
+//! Shell Runtime，不依赖具体平台实现（平台目录由调用方通过
+//! [`StartupContext`] 注入）。
+
+mod context;
+
+pub use context::StartupContext;
+
+use astra_core::AstraError;
 
 /// 启动阶段。
 ///
-/// 完整顺序见 [`StartupPhase::SEQUENCE`]。每个阶段将在 P1-03~P1-08 之后
-/// 绑定对应的服务初始化用例。
+/// 完整顺序见 [`StartupPhase::SEQUENCE`]。每个阶段由 [`StartupContext`]
+/// 绑定对应的服务初始化用例（`run_startup` / `run_shutdown`）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StartupPhase {
     /// 进程启动。
@@ -46,6 +54,21 @@ impl StartupPhase {
         Self::InitializeUI,
         Self::ApplicationReady,
     ];
+
+    /// 阶段的稳定名称（用于诊断与日志关联字段）。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ProcessStart => "process_start",
+            Self::InitializeDiagnostics => "initialize_diagnostics",
+            Self::LoadConfiguration => "load_configuration",
+            Self::InitializeStorage => "initialize_storage",
+            Self::InitializePlatformServices => "initialize_platform_services",
+            Self::InitializeCoreServices => "initialize_core_services",
+            Self::InitializePluginMetadata => "initialize_plugin_metadata",
+            Self::InitializeUI => "initialize_ui",
+            Self::ApplicationReady => "application_ready",
+        }
+    }
 }
 
 /// 关闭阶段。
@@ -84,6 +107,138 @@ impl ShutdownPhase {
         Self::StopPlatformServices,
         Self::Exit,
     ];
+
+    /// 阶段的稳定名称（用于诊断与日志关联字段）。
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ApplicationShutdown => "application_shutdown",
+            Self::StopNewOperations => "stop_new_operations",
+            Self::DisablePlugins => "disable_plugins",
+            Self::ReleaseRuntimeResources => "release_runtime_resources",
+            Self::PersistWorkspace => "persist_workspace",
+            Self::FlushStorage => "flush_storage",
+            Self::StopPlatformServices => "stop_platform_services",
+            Self::Exit => "exit",
+        }
+    }
+}
+
+/// 启动编排结果。
+///
+/// 成功时携带 [`StartupContext`]（含诊断、配置、存储、事件总线与工作区）；
+/// 失败时携带已发生的错误（诊断已尽力写入日志）。
+#[derive(Debug)]
+#[allow(clippy::large_enum_variant)]
+pub enum StartupResult {
+    /// 启动成功，返回服务容器。
+    Ready(StartupContext),
+    /// 启动失败。
+    Failed {
+        /// 失败的阶段。
+        phase: StartupPhase,
+        /// 失败原因。
+        error: AstraError,
+    },
+}
+
+/// 关闭编排结果。
+#[derive(Debug)]
+pub enum ShutdownResult {
+    /// 关闭成功。
+    Completed,
+    /// 关闭过程中出现错误（已尽力记录，不阻止后续阶段）。
+    Degraded {
+        /// 出现错误的阶段。
+        phase: ShutdownPhase,
+        /// 错误详情。
+        error: AstraError,
+    },
+}
+
+/// 执行启动编排（`实施规划.md` §8.2 P1-02 顺序）。
+///
+/// 按 [`StartupPhase::SEQUENCE`] 逐阶段执行真实服务初始化：
+/// - `InitializeDiagnostics`：创建诊断系统（日志目录）并写入启动日志。
+/// - `LoadConfiguration`：加载配置；损坏时回退默认并记录恢复事件。
+/// - `InitializeStorage`：初始化五类目录与迁移记录。
+/// - `InitializeCoreServices`：创建事件总线并发布 `ApplicationStarted`。
+/// - `InitializePluginMetadata` / `InitializeUI` / `ApplicationReady`：
+///   由 UI Adapter 层在后续阶段完成（本层只记录阶段进入）。
+///
+/// 任一阶段失败即中止（`Failed`），失败前已初始化的资源随
+/// [`StartupContext`] drop 释放。
+pub fn run_startup(mut context: StartupContext) -> StartupResult {
+    for phase in StartupPhase::SEQUENCE {
+        let result = match phase {
+            StartupPhase::ProcessStart => Ok(()),
+            StartupPhase::InitializeDiagnostics => context.initialize_diagnostics(),
+            StartupPhase::LoadConfiguration => context.load_configuration(),
+            StartupPhase::InitializeStorage => context.initialize_storage(),
+            StartupPhase::InitializePlatformServices => {
+                // 平台服务由 UI Adapter 在 P1-09 之后接入（astra-platform-api 契约
+                // 尚未建立，见实施规划 §2.3）；本阶段当前只记录进入。
+                context.log_phase(
+                    phase,
+                    "platform services deferred (astra-platform-api not yet established)",
+                );
+                Ok(())
+            }
+            StartupPhase::InitializeCoreServices => context.initialize_core_services(),
+            StartupPhase::InitializePluginMetadata => context.initialize_plugin_metadata(),
+            StartupPhase::InitializeUI => {
+                // UI 初始化由 adapters/ui-gpui 完成（GPUI 窗口/根视图）。
+                context.log_phase(phase, "ui initialized by adapter");
+                Ok(())
+            }
+            StartupPhase::ApplicationReady => Ok(()),
+        };
+        if let Err(error) = result {
+            context.record_startup_failure(phase, &error);
+            return StartupResult::Failed { phase, error };
+        }
+    }
+    StartupResult::Ready(context)
+}
+
+/// 执行关闭编排（`实施规划.md` §8.2 P1-02 顺序）。
+///
+/// 按 [`ShutdownPhase::SEQUENCE`] 逐阶段执行真实关闭用例：
+/// - `DisablePlugins`：发布 `ApplicationStopping` 事件并对已注册插件执行
+///   受控状态机禁用/卸载转换（P2 接入）。
+/// - `PersistWorkspace`：持久化当前工作区（若存在）。
+/// - `FlushStorage`：发布关闭日志并导出诊断摘要。
+///
+/// 单阶段失败记录为 [`ShutdownResult::Degraded`] 并继续后续阶段，
+/// 保证尽力完成清理（不因一个失败跳过持久化）。
+pub fn run_shutdown(mut context: StartupContext) -> ShutdownResult {
+    let mut degraded: Option<(ShutdownPhase, AstraError)> = None;
+    for phase in ShutdownPhase::SEQUENCE {
+        let result = match phase {
+            ShutdownPhase::ApplicationShutdown => {
+                context.log_shutdown(phase, "shutdown initiated");
+                Ok(())
+            }
+            ShutdownPhase::StopNewOperations => Ok(()),
+            ShutdownPhase::DisablePlugins => context.disable_plugins(),
+            ShutdownPhase::ReleaseRuntimeResources => {
+                // Shell Runtime 释放由 UI Adapter 在窗口关闭时完成。
+                context.log_shutdown(phase, "runtime resources released by adapter");
+                Ok(())
+            }
+            ShutdownPhase::PersistWorkspace => context.persist_workspace(),
+            ShutdownPhase::FlushStorage => context.flush_storage(),
+            ShutdownPhase::StopPlatformServices => Ok(()),
+            ShutdownPhase::Exit => Ok(()),
+        };
+        if let Err(error) = result {
+            context.record_shutdown_failure(phase, &error);
+            degraded.get_or_insert((phase, error));
+        }
+    }
+    match degraded {
+        Some((phase, error)) => ShutdownResult::Degraded { phase, error },
+        None => ShutdownResult::Completed,
+    }
 }
 
 #[cfg(test)]
@@ -119,5 +274,13 @@ mod tests {
     fn shutdown_sequence_has_no_duplicates() {
         let unique: HashSet<_> = ShutdownPhase::SEQUENCE.iter().collect();
         assert_eq!(unique.len(), ShutdownPhase::SEQUENCE.len());
+    }
+
+    #[test]
+    fn phase_names_are_unique_and_stable() {
+        let startup: HashSet<_> = StartupPhase::SEQUENCE.iter().map(|p| p.name()).collect();
+        assert_eq!(startup.len(), StartupPhase::SEQUENCE.len());
+        let shutdown: HashSet<_> = ShutdownPhase::SEQUENCE.iter().map(|p| p.name()).collect();
+        assert_eq!(shutdown.len(), ShutdownPhase::SEQUENCE.len());
     }
 }

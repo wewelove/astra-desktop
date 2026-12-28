@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn invalid_manifest_rejected() {
         let mut reg = PluginRegistry::new();
-        let mut m = manifest("com.astra.bad", "1.2", "gpui-shell"); // bad version
+        let m = manifest("com.astra.bad", "1.2", "gpui-shell"); // bad version
         let err = reg
             .register(&m, PluginId::from_u64(1), "/x")
             .expect_err("bad manifest");

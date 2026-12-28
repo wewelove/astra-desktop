@@ -2,10 +2,21 @@
 name = "astra-application"
 version.workspace = true
 edition.workspace = true
-description = "Astra Desktop 应用用例与服务协调层（启动/关闭编排契约）"
+description = "Astra Desktop 应用用例与服务协调层（启动/关闭编排）"
 publish.workspace = true
 
 [lints]
 workspace = true
 
 [dependencies]
+astra-core.workspace = true
+astra-config.workspace = true
+astra-diagnostics.workspace = true
+astra-event.workspace = true
+astra-storage.workspace = true
+astra-workspace.workspace = true
+astra-plugin.workspace = true
+astra-plugin-permissions.workspace = true
+astra-host-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -222,17 +222,33 @@ impl PermissionManager {
         )
     }
 
-    // ---- P3-05 Shell Capability 对接（接口声明） ----
+    // ---- P3-05 Shell Capability 对接 ----
 
-    /// 将 Astra 权限映射为 GPUI Shell 对应版本支持的能力字符串。
+    /// 将 Astra 权限映射为 GPUI Shell 1.0.0 对应的能力声明键。
     ///
-    /// 返回 `None` 表示当前版本的 GPUI Shell 尚未提供对应字段，或映射尚未
-    /// 在 P3-05 依据真实 API 填充；上层不应把 `None` 当作“该权限无需 Shell
-    /// 控制”——它意味着“映射待定，按 Astra 策略独自强制”。
-    pub fn shell_capability_for(&self, _permission: Permission) -> Option<String> {
-        // P3-05：待 GPUI Shell 真实 Capability 字段确认后填充。
-        // 故意不假设任何未经验证的 Shell 权限字段（§10.5）。
-        None
+    /// GPUI Shell 1.0.0 的真实能力是通过 `Capabilities` builder 配置的
+    /// 结构化授权（`read_roots` / `write_roots` / `storage` / `clipboard_read` /
+    /// `execute` / `network_hosts`），不是字符串 capability 字段。本方法返回
+    /// Astra 侧的能力键，供上层（`adapters/ui-gpui`）映射为真实的
+    /// `gpui_shell::Capabilities` 对象（见 `shell/capability_bridge.rs`）。
+    ///
+    /// 返回 `None` 表示该 Astra 权限在 Shell 侧没有对应能力（由 Astra 独自强制）。
+    pub fn shell_capability_for(&self, permission: Permission) -> Option<&'static str> {
+        match permission {
+            Permission::FsUserRead => Some("fs.read_roots"),
+            Permission::FsUserWrite => Some("fs.write_roots"),
+            Permission::StoragePlugin => Some("storage"),
+            Permission::ClipboardRead => Some("clipboard_read"),
+            Permission::ProcessExecute => Some("execute"),
+            Permission::Network => Some("network_hosts"),
+            // 工作区/插件信息/通知/事件等纯 Host API 能力无 Shell 对应字段。
+            Permission::PluginInfo
+            | Permission::WorkspaceRead
+            | Permission::WorkspaceWrite
+            | Permission::PluginCommunicate
+            | Permission::NotificationShow
+            | Permission::EventSubscribe => None,
+        }
     }
 
     // ---- P3-07 权限审计 ----
@@ -335,9 +351,23 @@ mod tests {
     }
 
     #[test]
-    fn shell_capability_unmapped_returns_none() {
+    fn shell_capability_mapping_matches_shell_builder_fields() {
         let m = PermissionManager::new();
-        assert_eq!(m.shell_capability_for(Permission::Network), None::<String>);
+        assert_eq!(
+            m.shell_capability_for(Permission::Network),
+            Some("network_hosts")
+        );
+        assert_eq!(
+            m.shell_capability_for(Permission::FsUserRead),
+            Some("fs.read_roots")
+        );
+        assert_eq!(
+            m.shell_capability_for(Permission::StoragePlugin),
+            Some("storage")
+        );
+        // 纯 Host API 能力在 Shell 侧无对应字段。
+        assert_eq!(m.shell_capability_for(Permission::PluginInfo), None);
+        assert_eq!(m.shell_capability_for(Permission::NotificationShow), None);
     }
 
     #[test]

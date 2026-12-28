@@ -130,6 +130,16 @@ pub struct EventBus {
     max_queue: usize,
 }
 
+impl std::fmt::Debug for EventBus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EventBus")
+            .field("subscriptions", &self.handlers.len())
+            .field("queue_len", &self.queue.len())
+            .field("max_queue", &self.max_queue)
+            .finish()
+    }
+}
+
 impl EventBus {
     /// 创建事件总线（默认队列容量 1024）。
     pub fn new() -> Self {

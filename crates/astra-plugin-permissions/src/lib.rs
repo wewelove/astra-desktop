@@ -15,9 +15,14 @@ mod grant;
 mod manager;
 mod permission;
 mod policy;
+pub mod ui_model;
 
 pub use audit::PermissionAudit;
 pub use grant::{GrantDecision, PermissionGrant};
 pub use manager::PermissionManager;
 pub use permission::{Permission, PermissionRisk};
 pub use policy::{PermissionPolicy, PolicyDecision};
+pub use ui_model::{
+    PermissionDisplay, PermissionDisplayStatus, all_permission_displays,
+    permission_display_from_grant, permission_displays,
+};

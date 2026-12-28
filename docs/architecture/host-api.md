@@ -4,7 +4,7 @@
 **关联基线：** `实施规划.md` 第 11 章 P4（Astra Host API）  
 **实施日期：** 2026-12-21  
 **范围：** P4-01 ~ P4-07（Host API 规范、HostModule 注册、调用桥接、首批 API、插件私有存储、异常与资源控制、API 兼容性）  
-**状态：** `completed`（P4-01 ~ P4-07 全部完成；workspace/notification 执行体待 P5 UI Adapter 接入）
+**状态：** `implemented`（P4-01 ~ P4-07 全部完成；2026-12-28 补齐 workspace/event/notification 四个 API 与真实服务接入）
 
 ---
 
@@ -73,9 +73,9 @@ API 命名空间（前缀 `astra.`）：
 | `astra.storage.set(key, value)` | `storage.plugin` | 写入插件私有存储 |
 | `astra.notification.show(options)` | `notification.show`（权限枚举待扩展） | 显示通知 |
 
-首批实现（P4-04）：`getVersion`（已在 P0 验证）、`plugin.getInfo`、`command.execute`、`storage.get`、`storage.set`。其余留待 P5+ 接入真实服务。
+首批实现（P4-04）：`getVersion`（已 P0 验证）、`pluginGetInfo`、`commandExecute`、`storageGet`、`storageSet`、`workspaceGetCurrent`、`workspaceOpenPanel`、`eventSubscribe`、`notificationShow`（P4-01~P4-07 全部完成，2026-12-28）。JS 侧函数名采用扁平驼峰（`astra.workspaceGetCurrent()` 等），与 gpui-shell HostModule 真实注册机制一致；`astra-host-api` 内部 API 名保留命名空间形式（如 `workspace.getCurrent`）。
 
-每个 API 必须有单独权限定义（§11.2 P4-04）；`Permission::from_capability` 已在 `astra-plugin-permissions` 中提供 10 种基础权限，P4 可按需扩展（如 `command.execute`）。
+每个 API 必须有单独权限定义（§11.2 P4-04）；`Permission::from_capability` 已在 `astra-plugin-permissions` 中提供 12 种权限（含扩展 `command.execute`、`notification.show`、`event.subscribe`）。
 
 ---
 
@@ -115,9 +115,15 @@ API 命名空间（前缀 `astra.`）：
 | `astra.workspace.openPanel()` | `workspace.write` | `Permission::WorkspaceWrite` | `None` |
 | `astra.command.execute()` | `command.execute` | 新增 `Permission::CommandExecute`（扩展枚举） | `None` |
 | `astra.storage.get/set()` | `storage.plugin` | `Permission::StoragePlugin` | `None` |
-| `astra.notification.show()` | `notification.show` | 新增（扩展枚举） | `None` |
+| `astra.notification.show(title, body?)` | `notification.show` | `Permission::NotificationShow` | `None` |
+| `astra.event.subscribe(event)` | `event.subscribe` | `Permission::EventSubscribe` | `None` |
 
+`Permission` 枚举另含 `CommandExecute`（`command.execute`），与 `astra.command.execute` 对应。
 `shell_capability_for()` 当前返回 `None`（P3 决定）：所有权限由 Astra 策略独自强制，不依赖未验证的 GPUI Shell Capability 字段。
+
+> 2026-12-28 修正：HostModule JS 函数名为扁平驼峰（例如
+> `astra.workspaceGetCurrent()` / `astra.notificationShow()`），而非带点命名；
+> `astra-host-api` 内部仍以 `workspace.getCurrent` 等命名空间字符串分发。
 
 ---
 

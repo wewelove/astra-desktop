@@ -2,6 +2,9 @@
 //!
 //! - [`CommandExecutor`]：命令执行抽象，由上层 Adapter 用 `astra-command` 实现注入。
 //!   `astra-host-api` 不依赖 `astra-command`，保持单向依赖。
+//! - [`WorkspaceProvider`]：当前工作区读取与面板打开抽象（纯 JSON 数据）。
+//! - [`EventSubscriber`]：受控事件订阅抽象（按事件名订阅，限制订阅数量）。
+//! - [`Notifier`]：系统通知抽象（纯文本标题与正文）。
 //! - [`CallLimiter`]：按插件+API 限制单位时间调用次数（重复调用限制，P4-06）。
 //! - 参数校验辅助：严格提取字符串/JSON 参数，非法参数返回 `invalid_argument`。
 
@@ -15,6 +18,42 @@ use std::time::{Duration, Instant};
 pub trait CommandExecutor: Send + Sync {
     /// 执行指定名称的命令，参数为纯 JSON 对象。
     fn execute(&self, name: &str, args: &Value) -> Result<Value, HostError>;
+}
+
+/// 工作区读取与面板打开契约（由 Adapter 注入，返回纯 JSON 数据）。
+///
+/// 不暴露 GPUI Dock 内部状态或 Rust 对象（§4.4、§11.4）。
+pub trait WorkspaceProvider: Send + Sync {
+    /// 返回当前工作区的纯数据快照（id/name/panels/active_panel 等）。
+    fn current(&self) -> Result<Value, HostError>;
+
+    /// 按稳定面板 ID 与位置打开面板；成功返回纯数据确认。
+    fn open_panel(&self, panel_id: &str, location: Option<&str>) -> Result<Value, HostError>;
+}
+
+/// 受控事件订阅契约（由 Adapter 注入）。
+///
+/// 插件只能订阅明确列入白名单的事件名，不能获得无限制的内部事件访问权（§3.4）。
+pub trait EventSubscriber: Send + Sync {
+    /// 返回允许插件订阅的事件名白名单。
+    fn allowed_events(&self) -> Vec<&'static str>;
+
+    /// 为指定插件订阅一个事件；返回订阅 ID（纯字符串）。
+    fn subscribe(&self, plugin_id: &str, event: &str) -> Result<String, HostError>;
+
+    /// 返回指定插件当前订阅数（用于上限检查）。
+    fn subscription_count(&self, plugin_id: &str) -> usize;
+
+    /// 单个插件的最大订阅数上限。
+    fn max_subscriptions(&self) -> usize {
+        16
+    }
+}
+
+/// 系统通知契约（由 Adapter 注入，P4-04 notification.show）。
+pub trait Notifier: Send + Sync {
+    /// 显示一条通知；标题与正文为纯文本，不暴露 UI 类型。
+    fn show(&self, plugin_id: &str, title: &str, body: &str) -> Result<Value, HostError>;
 }
 
 /// 默认调用频率限制：每 1 秒最多 60 次（每插件+API）。

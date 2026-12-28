@@ -8,7 +8,14 @@ import { getVersion, pluginGetInfo } from "astra";
 
 export default class WorkspaceInspector extends View {
   init() {
-    this.info = "not inspected yet";
+    // 首帧即调用受控 Host API，验证 JS → Rust 链路（需 plugin.info 授权）。
+    try {
+      const version = getVersion();
+      const info = pluginGetInfo();
+      this.info = "API " + JSON.stringify(version) + " | plugin " + JSON.stringify(info);
+    } catch (err) {
+      this.info = "inspect failed: " + err;
+    }
   }
 
   render(cx) {

@@ -6,8 +6,14 @@ import { storageSet, storageGet } from "astra";
 
 export default class StorageDemo extends View {
   init() {
-    this.status = "no writes yet";
-    this.value = null;
+    // 首帧即写入并读回插件私有存储（需 storage.plugin 授权）。
+    try {
+      storageSet("demo-key", { count: 1, note: "from JS" });
+      this.value = storageGet("demo-key");
+      this.status = "write+read ok";
+    } catch (err) {
+      this.status = "storage failed: " + err;
+    }
   }
 
   render(cx) {

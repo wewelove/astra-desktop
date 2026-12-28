@@ -17,7 +17,8 @@ pub mod storage;
 pub mod version;
 
 pub use services::{
-    CallLimiter, CommandExecutor, DEFAULT_MAX_CALLS_PER_WINDOW, optional_value, require_string,
+    CallLimiter, CommandExecutor, DEFAULT_MAX_CALLS_PER_WINDOW, EventSubscriber, Notifier,
+    WorkspaceProvider, optional_value, require_string,
 };
 pub use storage::{PluginStorage, SharedPluginStorage, SharedStorageRef};
 pub use version::{ApiVersion, Compatibility, check_api_compatibility};
@@ -166,13 +167,20 @@ pub trait HostApi: Send + Sync {
 /// - `plugin.getInfo`：需要 `plugin.info`（元数据可由 Adapter 注入）。
 /// - `command.execute`：需要 `command.execute`（命令执行器由 Adapter 注入）。
 /// - `storage.get` / `storage.set`：需要 `storage.plugin`（存储由 Adapter 注入）。
+/// - `workspace.getCurrent`（`workspace.read`）与 `workspace.openPanel`（`workspace.write`）：
+///   需要 Adapter 注入 `WorkspaceProvider`。
+/// - `event.subscribe`（`event.subscribe`）：需要 `EventSubscriber`。
+/// - `notification.show`（`notification.show`）：需要 `Notifier`。
 ///
-/// 持有可注入服务：`PluginStorage`、`CommandExecutor`；未注入时对应 API 返回
-/// `not_found`。调用频率限制由 [`services::CallLimiter`] 强制（P4-06）。
+/// 持有可注入服务；未注入时对应 API 返回 `not_found`。调用频率限制由
+/// [`services::CallLimiter`] 强制（P4-06）。
 #[derive(Clone)]
 pub struct DefaultHostApi {
     storage: Option<crate::storage::SharedStorageRef>,
     commands: Option<std::sync::Arc<dyn crate::services::CommandExecutor>>,
+    workspace: Option<std::sync::Arc<dyn crate::services::WorkspaceProvider>>,
+    events: Option<std::sync::Arc<dyn crate::services::EventSubscriber>>,
+    notifier: Option<std::sync::Arc<dyn crate::services::Notifier>>,
     limiter: std::sync::Arc<crate::services::CallLimiter>,
 }
 
@@ -187,6 +195,9 @@ impl DefaultHostApi {
         Self {
             storage: None,
             commands: None,
+            workspace: None,
+            events: None,
+            notifier: None,
             limiter: std::sync::Arc::new(crate::services::CallLimiter::new()),
         }
     }
@@ -203,6 +214,33 @@ impl DefaultHostApi {
         commands: std::sync::Arc<dyn crate::services::CommandExecutor>,
     ) -> Self {
         self.commands = Some(commands);
+        self
+    }
+
+    /// 注入工作区提供者（P4-04 workspace.*）。
+    pub fn with_workspace(
+        mut self,
+        workspace: std::sync::Arc<dyn crate::services::WorkspaceProvider>,
+    ) -> Self {
+        self.workspace = Some(workspace);
+        self
+    }
+
+    /// 注入受控事件订阅器（P4-04 event.subscribe）。
+    pub fn with_events(
+        mut self,
+        events: std::sync::Arc<dyn crate::services::EventSubscriber>,
+    ) -> Self {
+        self.events = Some(events);
+        self
+    }
+
+    /// 注入通知服务（P4-04 notification.show）。
+    pub fn with_notifier(
+        mut self,
+        notifier: std::sync::Arc<dyn crate::services::Notifier>,
+    ) -> Self {
+        self.notifier = Some(notifier);
         self
     }
 }
@@ -238,6 +276,10 @@ impl HostApi for DefaultHostApi {
             "command.execute" => self.handle_command_execute(&request.args),
             "storage.get" => self.handle_storage_get(&request.plugin_id, &request.args),
             "storage.set" => self.handle_storage_set(&request.plugin_id, &request.args),
+            "workspace.getCurrent" => self.handle_workspace_get_current(),
+            "workspace.openPanel" => self.handle_workspace_open_panel(&request.args),
+            "event.subscribe" => self.handle_event_subscribe(&request.plugin_id, &request.args),
+            "notification.show" => self.handle_notification_show(&request.plugin_id, &request.args),
             _ => HostResponse::err(HostError::new(
                 HostErrorCode::NotFound,
                 format!("unknown Host API: {api}"),
@@ -312,6 +354,86 @@ impl DefaultHostApi {
             Err(err) => HostResponse::err(err),
         }
     }
+
+    fn handle_workspace_get_current(&self) -> HostResponse {
+        let Some(workspace) = self.workspace.as_ref() else {
+            return HostResponse::err(HostError::new(
+                HostErrorCode::NotFound,
+                "workspace.getCurrent: no workspace provider wired yet",
+            ));
+        };
+        match workspace.current() {
+            Ok(value) => HostResponse::ok(value),
+            Err(err) => HostResponse::err(err),
+        }
+    }
+
+    fn handle_workspace_open_panel(&self, args: &Value) -> HostResponse {
+        let Some(workspace) = self.workspace.as_ref() else {
+            return HostResponse::err(HostError::new(
+                HostErrorCode::NotFound,
+                "workspace.openPanel: no workspace provider wired yet",
+            ));
+        };
+        let panel_id = match crate::services::require_string(args, "panel_id") {
+            Ok(id) => id,
+            Err(e) => return HostResponse::err(e),
+        };
+        let location = args.get("location").and_then(Value::as_str);
+        match workspace.open_panel(&panel_id, location) {
+            Ok(value) => HostResponse::ok(value),
+            Err(err) => HostResponse::err(err),
+        }
+    }
+
+    fn handle_event_subscribe(&self, plugin_id: &str, args: &Value) -> HostResponse {
+        let Some(events) = self.events.as_ref() else {
+            return HostResponse::err(HostError::new(
+                HostErrorCode::NotFound,
+                "event.subscribe: no event subscriber wired yet",
+            ));
+        };
+        let event = match crate::services::require_string(args, "event") {
+            Ok(e) => e,
+            Err(e) => return HostResponse::err(e),
+        };
+        // 白名单校验：不允许订阅未公开的内部事件。
+        if !events.allowed_events().contains(&event.as_str()) {
+            return HostResponse::err(HostError::new(
+                HostErrorCode::InvalidArgument,
+                format!("event not subscribable: {event}"),
+            ));
+        }
+        // 订阅数量上限（P4-06 事件订阅数量限制）。
+        if events.subscription_count(plugin_id) >= events.max_subscriptions() {
+            return HostResponse::err(HostError::new(
+                HostErrorCode::InvalidArgument,
+                format!("subscription limit reached for plugin: {plugin_id}"),
+            ));
+        }
+        match events.subscribe(plugin_id, &event) {
+            Ok(id) => HostResponse::ok(serde_json::json!({ "ok": true, "subscription_id": id })),
+            Err(err) => HostResponse::err(err),
+        }
+    }
+
+    fn handle_notification_show(&self, plugin_id: &str, args: &Value) -> HostResponse {
+        let Some(notifier) = self.notifier.as_ref() else {
+            return HostResponse::err(HostError::new(
+                HostErrorCode::NotFound,
+                "notification.show: no notifier wired yet",
+            ));
+        };
+        let title = match crate::services::require_string(args, "title") {
+            Ok(t) => t,
+            Err(e) => return HostResponse::err(e),
+        };
+        let body = args.get("body").and_then(Value::as_str).unwrap_or("");
+        match notifier.show(plugin_id, &title, body) {
+            Ok(value) => HostResponse::ok(value),
+            Err(err) => HostResponse::err(err),
+        }
+    }
 }
 
 /// 返回各 API 所需的 Astra 权限能力名；`None` 表示公开 API。
@@ -322,9 +444,9 @@ fn required_capability(api: &str) -> Option<&'static str> {
         "command.execute" => Some("command.execute"),
         "storage.get" => Some("storage.plugin"),
         "storage.set" => Some("storage.plugin"),
-        // P4-04 已声明权限；执行体待 P5 由 UI Adapter 接入 Dock/通知服务。
         "workspace.getCurrent" => Some("workspace.read"),
         "workspace.openPanel" => Some("workspace.write"),
+        "event.subscribe" => Some("event.subscribe"),
         "notification.show" => Some("notification.show"),
         _ => None,
     }
@@ -418,5 +540,172 @@ mod tests {
         let shown = err.to_string();
         assert!(shown.contains("safe user message"));
         assert!(!shown.contains("stack"));
+    }
+
+    struct MockWorkspace;
+    impl crate::services::WorkspaceProvider for MockWorkspace {
+        fn current(&self) -> Result<Value, HostError> {
+            Ok(serde_json::json!({ "id": 1, "name": "default", "panels": [] }))
+        }
+        fn open_panel(&self, panel_id: &str, location: Option<&str>) -> Result<Value, HostError> {
+            Ok(serde_json::json!({ "ok": true, "panel_id": panel_id, "location": location }))
+        }
+    }
+
+    struct MockEvents;
+    impl crate::services::EventSubscriber for MockEvents {
+        fn allowed_events(&self) -> Vec<&'static str> {
+            vec!["workspace.changed"]
+        }
+        fn subscribe(&self, plugin_id: &str, event: &str) -> Result<String, HostError> {
+            Ok(format!("{plugin_id}:{event}:1"))
+        }
+        fn subscription_count(&self, _plugin_id: &str) -> usize {
+            0
+        }
+    }
+
+    struct MockNotifier;
+    impl crate::services::Notifier for MockNotifier {
+        fn show(&self, _plugin_id: &str, title: &str, body: &str) -> Result<Value, HostError> {
+            Ok(serde_json::json!({ "ok": true, "title": title, "body": body }))
+        }
+    }
+
+    fn fully_wired_api() -> DefaultHostApi {
+        DefaultHostApi::new()
+            .with_workspace(std::sync::Arc::new(MockWorkspace))
+            .with_events(std::sync::Arc::new(MockEvents))
+            .with_notifier(std::sync::Arc::new(MockNotifier))
+    }
+
+    #[test]
+    fn workspace_get_current_requires_read_permission_and_returns_data() {
+        let api = fully_wired_api();
+        let req = HostRequest {
+            api: "workspace.getCurrent".to_string(),
+            plugin_id: "com.astra.foo".to_string(),
+            args: serde_json::json!({}),
+        };
+        let mut denied = PermissionManager::new();
+        let resp = api.dispatch(req.clone(), &mut denied);
+        assert_eq!(resp.error.unwrap().code, HostErrorCode::Unauthorized);
+
+        let mut allowed = perm_mgr_with("com.astra.foo", "workspace.read", GrantDecision::Approved);
+        let resp = api.dispatch(req, &mut allowed);
+        assert!(resp.ok);
+        assert_eq!(resp.result.unwrap()["name"], "default");
+    }
+
+    #[test]
+    fn workspace_open_panel_requires_write_permission_and_validates_args() {
+        let api = fully_wired_api();
+        let req = HostRequest {
+            api: "workspace.openPanel".to_string(),
+            plugin_id: "com.astra.foo".to_string(),
+            args: serde_json::json!({ "panel_id": "42", "location": "right" }),
+        };
+        let mut denied = PermissionManager::new();
+        assert_eq!(
+            api.dispatch(req.clone(), &mut denied).error.unwrap().code,
+            HostErrorCode::Unauthorized
+        );
+        let mut allowed =
+            perm_mgr_with("com.astra.foo", "workspace.write", GrantDecision::Approved);
+        let resp = api.dispatch(req, &mut allowed);
+        assert!(resp.ok);
+        assert_eq!(resp.result.unwrap()["panel_id"], "42");
+
+        let bad = HostRequest {
+            api: "workspace.openPanel".to_string(),
+            plugin_id: "com.astra.foo".to_string(),
+            args: serde_json::json!({}),
+        };
+        assert_eq!(
+            api.dispatch(bad, &mut allowed).error.unwrap().code,
+            HostErrorCode::InvalidArgument
+        );
+    }
+
+    #[test]
+    fn event_subscribe_enforces_permission_and_whitelist() {
+        let api = fully_wired_api();
+        let mut allowed =
+            perm_mgr_with("com.astra.foo", "event.subscribe", GrantDecision::Approved);
+        let ok = api.dispatch(
+            HostRequest {
+                api: "event.subscribe".to_string(),
+                plugin_id: "com.astra.foo".to_string(),
+                args: serde_json::json!({ "event": "workspace.changed" }),
+            },
+            &mut allowed,
+        );
+        assert!(ok.ok);
+        assert!(ok.result.unwrap()["subscription_id"].is_string());
+
+        let not_whitelisted = api.dispatch(
+            HostRequest {
+                api: "event.subscribe".to_string(),
+                plugin_id: "com.astra.foo".to_string(),
+                args: serde_json::json!({ "event": "internal.secret" }),
+            },
+            &mut allowed,
+        );
+        assert_eq!(
+            not_whitelisted.error.unwrap().code,
+            HostErrorCode::InvalidArgument
+        );
+
+        let mut denied = PermissionManager::new();
+        let resp = api.dispatch(
+            HostRequest {
+                api: "event.subscribe".to_string(),
+                plugin_id: "com.astra.foo".to_string(),
+                args: serde_json::json!({ "event": "workspace.changed" }),
+            },
+            &mut denied,
+        );
+        assert_eq!(resp.error.unwrap().code, HostErrorCode::Unauthorized);
+    }
+
+    #[test]
+    fn notification_show_requires_permission_and_validates_title() {
+        let api = fully_wired_api();
+        let mut allowed = perm_mgr_with(
+            "com.astra.foo",
+            "notification.show",
+            GrantDecision::Approved,
+        );
+        let ok = api.dispatch(
+            HostRequest {
+                api: "notification.show".to_string(),
+                plugin_id: "com.astra.foo".to_string(),
+                args: serde_json::json!({ "title": "Hello", "body": "world" }),
+            },
+            &mut allowed,
+        );
+        assert!(ok.ok);
+        assert_eq!(ok.result.unwrap()["title"], "Hello");
+
+        let bad = api.dispatch(
+            HostRequest {
+                api: "notification.show".to_string(),
+                plugin_id: "com.astra.foo".to_string(),
+                args: serde_json::json!({}),
+            },
+            &mut allowed,
+        );
+        assert_eq!(bad.error.unwrap().code, HostErrorCode::InvalidArgument);
+
+        let mut denied = PermissionManager::new();
+        let resp = api.dispatch(
+            HostRequest {
+                api: "notification.show".to_string(),
+                plugin_id: "com.astra.foo".to_string(),
+                args: serde_json::json!({ "title": "Hello" }),
+            },
+            &mut denied,
+        );
+        assert_eq!(resp.error.unwrap().code, HostErrorCode::Unauthorized);
     }
 }

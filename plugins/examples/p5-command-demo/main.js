@@ -6,7 +6,13 @@ import { commandExecute } from "astra";
 
 export default class CommandDemo extends View {
   init() {
-    this.result = "no command executed";
+    // 首帧即执行受控命令（需 command.execute 授权）。
+    try {
+      const out = commandExecute("demo.noop", { value: 42 });
+      this.result = "result: " + JSON.stringify(out);
+    } catch (err) {
+      this.result = "command failed: " + err;
+    }
   }
 
   render(cx) {

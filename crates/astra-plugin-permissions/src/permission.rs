@@ -32,6 +32,10 @@ pub enum Permission {
     ProcessExecute,
     /// 插件间通信。
     PluginCommunicate,
+    /// 显示系统通知。
+    NotificationShow,
+    /// 订阅应用内部白名单事件。
+    EventSubscribe,
 }
 
 /// 权限风险等级。
@@ -61,6 +65,8 @@ impl Permission {
             Self::ClipboardRead => "clipboard.read",
             Self::ProcessExecute => "process.execute",
             Self::PluginCommunicate => "plugin.communicate",
+            Self::NotificationShow => "notification.show",
+            Self::EventSubscribe => "event.subscribe",
         }
     }
 
@@ -69,8 +75,11 @@ impl Permission {
         match self {
             Self::PluginInfo | Self::WorkspaceRead => PermissionRisk::Low,
             Self::WorkspaceWrite | Self::StoragePlugin | Self::FsUserRead => PermissionRisk::Medium,
-            Self::FsUserWrite | Self::Network | Self::ClipboardRead => PermissionRisk::High,
+            Self::FsUserWrite | Self::Network | Self::ClipboardRead | Self::NotificationShow => {
+                PermissionRisk::High
+            }
             Self::ProcessExecute | Self::PluginCommunicate => PermissionRisk::Critical,
+            Self::EventSubscribe => PermissionRisk::Medium,
         }
     }
 
@@ -87,12 +96,14 @@ impl Permission {
             "clipboard.read" => Some(Self::ClipboardRead),
             "process.execute" => Some(Self::ProcessExecute),
             "plugin.communicate" => Some(Self::PluginCommunicate),
+            "notification.show" => Some(Self::NotificationShow),
+            "event.subscribe" => Some(Self::EventSubscribe),
             _ => None,
         }
     }
 
     /// 返回所有人类可读权限能力名列表（用于 UI 展示与文档）。
-    pub const fn all() -> [Self; 10] {
+    pub const fn all() -> [Self; 12] {
         [
             Self::PluginInfo,
             Self::WorkspaceRead,
@@ -104,6 +115,8 @@ impl Permission {
             Self::ClipboardRead,
             Self::ProcessExecute,
             Self::PluginCommunicate,
+            Self::NotificationShow,
+            Self::EventSubscribe,
         ]
     }
 }

@@ -430,6 +430,19 @@ dependencies = [
 [[package]]
 name = "astra-application"
 version = "0.1.0"
+dependencies = [
+ "astra-config",
+ "astra-core",
+ "astra-diagnostics",
+ "astra-event",
+ "astra-host-api",
+ "astra-plugin",
+ "astra-plugin-permissions",
+ "astra-storage",
+ "astra-workspace",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "astra-command"
@@ -9306,9 +9319,11 @@ dependencies = [
  "astra-command",
  "astra-core",
  "astra-host-api",
+ "astra-plugin",
  "astra-plugin-permissions",
  "astra-shell-ui",
  "astra-storage",
+ "astra-workspace",
  "gpui-kit",
  "gpui-shell",
  "serde_json",

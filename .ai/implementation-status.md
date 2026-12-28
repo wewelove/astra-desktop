@@ -55,10 +55,10 @@
 | Astra Host API | `implemented`（P4 完成） | —（P5 示例插件端到端确认） | `crates/astra-host-api` 25 单测；9 个 API 全部注册并接入真实服务，权限检查强制走共享 `PermissionManager` |
 | Shell UI Contribution | `implemented`（示例插件验证通过） | 19 单测 + panel_bridge；P5 示例端到端见 docs/reports/p5-example-validation.md |
 | Process Plugin | `integration-ready` | 跨平台验证 + 接入主应用 | 26 单测 + e2e 2；仅 Windows |
-| Windows 完整支持 | `not-validated` | 跨平台验收 | 仅当前开发平台；CI 定义但未跑过真实 release 构建记录 |
-| macOS 完整支持 | `not-validated` | 跨平台验证 | 未验证 |
-| Linux Wayland 支持 | `not-validated` | 单独验证 | 未验证 |
-| Linux X11 支持 | `not-validated` | 单独验证 | 未验证 |
+| Windows 完整支持 | `integration-ready`（CI 编译/测试/release 通过；GUI 实测见 §4） | 跨平台 GUI 验收 | Windows 本地 GUI 与 CI 全通过 |
+| macOS 完整支持 | `integration-ready`（CI 编译/测试/release 通过；无真机 GUI） | macOS GUI 验收 | CI run `52403825148` Check/Test/Lint 通过；`52319599745` release build 通过 |
+| Linux Wayland 支持 | `integration-ready`（CI 编译/测试/release 通过；无 GUI） | Wayland 运行时单独验证 | Ubuntu CI run `52403825148` Check/Test/Lint + release build 通过 |
+| Linux X11 支持 | `integration-ready`（CI 编译/测试/release 通过；无 GUI） | X11 运行时单独验证 | 同上；未区分 Wayland/X11 做 GUI 验证 |
 
 ---
 
@@ -90,9 +90,9 @@
 | `crates/astra-plugin-install/` | ✅ 存在 | `implemented`（模块级） | 8 单测 + 安全测试 |
 | `apps/plugin-host/` | ✅ 存在 | `integration-ready` | e2e 2 通过；未接入主应用 |
 | `apps/plugin-tools/` | ✅ 存在 | `implemented` | CLI：validate/check-api/check-permission/checksum |
-| `plugins/examples/` | ✅ 存在 | `integration-ready` | P0 四个插件已手动确认；p5-* 四个未确认 |
+| `plugins/examples/` | ✅ 存在 | `implemented` | P0 四个插件已手动确认；p5-* 四个已端到端确认，见 `docs/reports/p5-example-validation.md` |
 | `templates/` | ✅ 存在 | `implemented` | shell-plugin / process-plugin 模板 |
-| `.github/workflows/ci.yml` | ✅ 存在 | `integration-ready` | 三平台 CI 已定义；未见真实运行记录 |
+| `.github/workflows/ci.yml` | ✅ 存在 | `implemented`（三平台 CI 实跑通过） | Windows/macOS/Linux 的 fmt/clippy/test/release build 均已取得通过记录；Ubuntu 增加系统依赖安装步骤（commit `99c6da6`），见 `docs/reports/platform-validation.md` |
 | `docs/architecture/` | ✅ 存在 | — | 21 份文档（P0 验证 + 各模块设计） |
 | `docs/reports/` | ✅ 存在 | — | p0-validation-report / security / platform / performance |
 | `docs/decisions/` | ✅ 存在 | — | ADR-001~009（§18 要求）；IPC 详细论证另见 `docs/architecture/ipc-adr.md` |
@@ -130,7 +130,7 @@
 | astra-plugin 注册表接入 | ✅ 已解决（2026-12-28） | `InitializePluginMetadata` 已执行真实发现/校验/状态推进/权限声明注入；`DisablePlugins` 已执行状态机卸载 |
 | ADR / AGENTS.md / .ai 上下文文件 | ✅ 已解决（2026-12-28） | ADR-001~009 + `AGENTS.md` + `.ai/project-context.md` / `architecture-rules.md` / `task-plans/README.md`；命名偏离见 project-context §4 |
 | crate 命名偏离 | ✅ 已记录（2026-12-28） | 详见 `.ai/project-context.md` §4（规则 E 偏离记录） |
-| 跨平台真机 | 🟡 中 | macOS/Linux 未验证；CI 已定义未跑 |
+| 跨平台真机 | 🟡 中 | CI 编译/测试/release 三平台均通过；GUI 运行时（macOS 真机、Linux Wayland/X11）未验证 |
 | ~~clippy 警告~~ | ✅ 已解决（2026-12-28） | registry.rs:372 unused_mut 已修复，clippy 0 警告 |
 | 安装包/签名/性能基准 | 🟢 低 | P7 遗留，需目标设备与预算 |
 

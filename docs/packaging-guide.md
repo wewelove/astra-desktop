@@ -124,17 +124,18 @@ cargo packager --release --out-dir ./dist
 
 ### 4. 查看生成的文件
 
-安装包会生成在 `target/release/bundle/` 目录下：
+**更新日期：** 2026-12-29
+
+安装包由 `cargo-packager 0.11.8` 生成，实际输出到 `target/release/bundle/` **根目录**（不是旧版按格式分目录）：
 
 ```
 target/release/bundle/
-├── nsis/
-│   └── Astra Desktop_0.1.0_x64-setup.exe
-├── deb/
-│   └── astra-desktop_0.1.0_amd64.deb
-└── appimage/
-    └── Astra_Desktop-0.1.0.x86_64.AppImage
+└── astra-desktop_0.1.0_x64-setup.exe    # Windows NSIS（实测 8,246,691 bytes）
 ```
+
+`verify-package.bat` / `verify-package.sh` 已兼容根目录与旧版子目录，并输出大小与 SHA-256。本次 Windows 实测 SHA-256：`29b79df79c5824ce6ad8fbb273862705d8c12e7b681162a00f6a494d802a44b8`。
+
+> 注：首次打包可能需要联网下载 NSIS 工具链资产；网络超时会报 `Connection Failed`，重试即可（已实测）。
 
 ## 平台注意事项
 

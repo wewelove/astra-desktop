@@ -1,56 +1,39 @@
 @echo off
-REM Astra Desktop 安装包验证脚本 (Windows)
+REM Astra Desktop installer verification (Windows).
+REM Checks installer artifacts produced by cargo-packager 0.11 (root or nsis/wix subdirs)
+REM and prints size and SHA-256 for reproducible release verification.
 
 setlocal enabledelayedexpansion
 
-echo ====================================
-echo Astra Desktop 安装包验证
-echo ====================================
-echo.
-
-REM 检查安装包是否存在
 set BUNDLE_DIR=target\release\bundle
 if not exist "%BUNDLE_DIR%" (
-    echo 错误: 未找到 bundle 目录
-    echo 请先运行: cargo packager --release
+    echo ERROR: bundle directory not found: %BUNDLE_DIR%
+    echo Run: cargo packager --release --formats nsis
     exit /b 1
 )
 
-echo 安装包目录: %BUNDLE_DIR%
+echo Verifying installer artifacts in %BUNDLE_DIR%
 echo.
 
-REM 查找所有安装包文件
 set FOUND=0
-
-echo 检查 NSIS 安装包 (.exe)...
-for %%f in ("%BUNDLE_DIR%\nsis\*.exe") do (
-    echo   ✓ %%f
-    set FOUND=1
-)
-
-echo 检查 MSI 安装包 (.msi)...
-for %%f in ("%BUNDLE_DIR%\wix\*.msi") do (
-    echo   ✓ %%f
-    set FOUND=1
+for %%f in ("%BUNDLE_DIR%\*.exe" "%BUNDLE_DIR%\*.msi" "%BUNDLE_DIR%\nsis\*.exe" "%BUNDLE_DIR%\wix\*.msi") do (
+    if exist "%%~f" (
+        echo FOUND: %%~f
+        echo   Size: %%~zf bytes
+        certutil -hashfile "%%~f" SHA256 | findstr /i /v "SHA256" | findstr /i /v "CertUtil"
+        set FOUND=1
+    )
 )
 
 if %FOUND%==0 (
-    echo.
-    echo 警告: 未找到任何安装包文件
+    echo ERROR: no installer artifacts found
     exit /b 1
 )
 
 echo.
-echo ====================================
-echo 验证通过!
-echo ====================================
-echo.
-echo 下一步:
-echo 1. 运行安装包进行安装测试
-echo 2. 验证三个二进制文件是否都正确安装:
-echo    - astra-desktop.exe
-echo    - astra-plugin-host.exe
-echo    - astra-plugin-tools.exe
-echo 3. 运行 astra-desktop.exe 验证功能
+echo Verification passed.
+echo Next steps:
+echo   1. Run the installer and verify astra-desktop.exe / astra-plugin-host.exe / astra-plugin-tools.exe
+echo   2. Launch astra-desktop.exe
 
 endlocal

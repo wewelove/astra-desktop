@@ -56,9 +56,9 @@
 | Shell UI Contribution | `implemented`（示例插件验证通过） | 19 单测 + panel_bridge；P5 示例端到端见 docs/reports/p5-example-validation.md |
 | Process Plugin | `integration-ready` | 跨平台验证 + 接入主应用 | 26 单测 + e2e 2；仅 Windows |
 | Windows 完整支持 | `integration-ready`（CI 编译/测试/release 通过；GUI 实测见 §4） | 跨平台 GUI 验收 | Windows 本地 GUI 与 CI 全通过 |
-| macOS 完整支持 | `integration-ready`（CI 编译/测试/release 通过；无真机 GUI） | macOS GUI 验收 | CI run `52403825148` Check/Test/Lint 通过；`52319599745` release build 通过 |
-| Linux Wayland 支持 | `integration-ready`（CI 编译/测试/release 通过；无 GUI） | Wayland 运行时单独验证 | Ubuntu CI run `52403825148` Check/Test/Lint + release build 通过 |
-| Linux X11 支持 | `integration-ready`（CI 编译/测试/release 通过；无 GUI） | X11 运行时单独验证 | 同上；未区分 Wayland/X11 做 GUI 验证 |
+| macOS 完整支持 | `integration-ready`（CI 全绿；无真机 GUI） | macOS GUI 验收 | CI run `52417388091` Check/Test/Lint + release build 均通过（macos-15-intel） |
+| Linux Wayland 支持 | `integration-ready`（CI 全绿；无 GUI） | Wayland 运行时单独验证 | Ubuntu CI run `52417388091` Check/Test/Lint + release build 通过 |
+| Linux X11 支持 | `integration-ready`（CI 全绿；无 GUI） | X11 运行时单独验证 | 同上；未区分 Wayland/X11 做 GUI 验证 |
 
 ---
 

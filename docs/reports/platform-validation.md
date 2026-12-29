@@ -32,14 +32,17 @@
 
 ---
 
-## 3. macOS（GitHub Actions CI）
+## 3. macOS（GitHub Actions CI，macos-15-intel）
 
 | 项目 | 状态 | 证据 |
 |---|---|---|
-| `cargo fmt --check` / `clippy` / `test --workspace` | ✅ 已验证 | CI run `52403825148` `Check / Test / Lint (macos-latest)` success（首次运行 macOS job 在 runner 排队阶段被取消，无代码失败；重跑通过） |
-| `cargo build --release --workspace` | ✅ 已验证 | 首次 run `52319599745` `Build release (macos-latest)` success，产物上传 `astra-desktop-macos-latest`；本轮 run `52403825148` 的该 job 因 `runner_id=0`（GitHub macOS runner 未分配，队列/额度问题）在排队阶段取消，非代码失败 |
+| `cargo fmt --check` / `clippy --workspace --all-targets` / `test --workspace` | ✅ 已验证 | CI run `52417388091` `Check / Test / Lint (macos-15-intel)` success |
+| `cargo build --release --workspace` | ✅ 已验证 | CI run `52417388091` `Build release (macos-15-intel)` success，产物上传 `astra-desktop-macos-15-intel` |
 | 启动 / 窗口 / 权限 / 文件访问 / 剪贴板 / 子进程 | ❓ 未实测 | 无 macOS 真机 GUI 验证 |
 | 签名和公证评估 / 打包 | ❓ 未实测 | 未做 |
+
+### 全绿 CI 与 runner 池说明
+`macos-latest` 池在多次运行中排队 15 分钟后被 GitHub 自动取消（`runner_id: 0`，runner 从未分配，平台侧资源问题，非代码失败）。切换至 `macos-15-intel` 池后（commit `3b9d70d`），run `52417388091` 的 6 个 job 全部 success：Windows / Linux / macOS 的 fmt、clippy、test、release build 全绿。
 
 ---
 
@@ -70,4 +73,4 @@ CI run `52403825148`（commit `99c6da6`，修复：为 Ubuntu runner 安装上�
 ## 6. 下一步
 
 后续补充三平台 GUI 冒烟测试、Wayland/X11 独立运行时验证与安装包生成。
-CI 已对 Windows / macOS / Linux 三个平台全部完成 `cargo fmt` / `clippy` / `test --workspace` / `cargo build --release --workspace` 验证（macOS release build 通过 run `52319599745`，其余通过 run `52403825148`），但不能据此声称三平台 GUI 运行时均已验收。
+CI run `52417388091`（commit `3b9d70d`）三平台六项 job 全部 success，覆盖 `cargo fmt` / `clippy` / `test --workspace` / `cargo build --release --workspace`；但不能据此声称三平台 GUI 运行时均已验收。

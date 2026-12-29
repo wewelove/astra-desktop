@@ -2,9 +2,9 @@
 
 **项目：** Astra Desktop  
 **关联基线：** `实施规划.md` 第 13 章 P6（独立进程插件与 IPC）  
-**实施日期：** 2026-12-21  
+**更新日期：** 2026-12-29  
 **范围：** P6-01 ~ P6-06（IPC 选型 ADR、协议定义、Plugin Host、主进程管理器、IPC 权限、故障恢复）  
-**状态：** `completed`（协议、状态机、权限、真实 TCP loopback 传输、Plugin Host 子进程、端到端测试全部完成）
+**状态：** `implemented`（协议、状态机、权限、真实 TCP loopback 传输、Plugin Host 子进程、`ProcessPluginManager` 主进程管理器接入与端到端测试全部完成）
 
 ---
 
@@ -21,7 +21,7 @@
 | P6-01 IPC 选型 | 四方案比较 + ADR（TCP loopback + 随机端口 + token 握手，已确认） | `docs/architecture/ipc-adr.md` | `accepted` |
 | P6-02 协议定义 | Handshake/Version/Identity/Request/Response/Event/Error/Shutdown/Heartbeat + 长度前缀帧 + 尺寸上限 + Schema 校验 | `crates/astra-plugin-process/src/lib.rs` | `completed` |
 | P6-03 Plugin Host | `apps/plugin-host` 二进制（真实 TCP loopback 传输 + 握手 + 请求/心跳/关闭主循环） | `apps/plugin-host/` | `completed` |
-| P6-04 主进程管理器 | 子进程状态机、崩溃检测、心跳超时、重启策略、退出清理；`PluginHostClient` 真实 spawn/握手/请求/关闭 | `crates/astra-plugin-process/src/{supervisor.rs,host_client.rs,transport.rs}` | `completed` |
+| P6-04 主进程管理器 | 子进程状态机、崩溃检测、心跳超时、重启策略、退出清理；`PluginHostClient` 真实 spawn/握手/请求/关闭；`ProcessPluginManager` 串联客户端+状态机+权限闸门并接入 `AppServices` | `crates/astra-plugin-process/src/{supervisor.rs,host_client.rs,transport.rs,manager.rs}` + `adapters/ui-gpui/src/shell/services.rs` | `implemented` |
 | P6-05 IPC 权限 | 复用 P3 PermissionManager 授权，不信任插件自报身份 | `crates/astra-plugin-process/src/auth.rs` | `completed` |
 | P6-06 故障恢复 | 崩溃/心跳超时/重复请求/非法消息/尺寸超限/退出清理测试 | 各模块单元测试 | `completed` |
 

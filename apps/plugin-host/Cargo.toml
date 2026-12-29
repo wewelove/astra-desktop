@@ -11,3 +11,6 @@ workspace = true
 [dependencies]
 astra-plugin-process = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+astra-plugin-permissions = { workspace = true }

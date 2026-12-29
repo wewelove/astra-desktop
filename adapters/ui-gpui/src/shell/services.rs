@@ -68,6 +68,7 @@ pub struct AppServices {
     api: astra_host_api::DefaultHostApi,
     permissions: std::sync::Arc<std::sync::Mutex<astra_plugin_permissions::PermissionManager>>,
     capability_scope: CapabilityScope,
+    process_plugins: Option<astra_plugin_process::ProcessPluginManager>,
 }
 
 impl std::fmt::Debug for AppServices {
@@ -133,12 +134,28 @@ impl AppServices {
             )))
             .with_events(std::sync::Arc::new(PluginEventSubscriber::new()))
             .with_notifier(std::sync::Arc::new(LogNotifier::new()));
+        // 进程插件管理器：定位同目录 astra-plugin-host 二进制（P6 接入）。
+        let process_plugins =
+            locate_plugin_host().map(astra_plugin_process::ProcessPluginManager::new);
         Self {
             context,
             api,
             permissions,
             capability_scope: CapabilityScope::new(),
+            process_plugins,
         }
+    }
+
+    /// 返回进程插件管理器（宿主二进制未找到时为 None）。
+    pub fn process_plugins(&self) -> Option<&astra_plugin_process::ProcessPluginManager> {
+        self.process_plugins.as_ref()
+    }
+
+    /// 返回可变进程插件管理器。
+    pub fn process_plugins_mut(
+        &mut self,
+    ) -> Option<&mut astra_plugin_process::ProcessPluginManager> {
+        self.process_plugins.as_mut()
     }
 
     /// 返回 Host API 模板（供 HostModule 注册）。
@@ -170,8 +187,14 @@ impl AppServices {
             .unwrap_or_else(|| unreachable!("storage initialized in new()"))
     }
 
-    /// 执行关闭编排（持久化工作区、刷写存储）。
+    /// 执行关闭编排（持久化工作区、刷写存储、回收所有进程插件）。
     pub fn shutdown(&mut self) {
+        if let Some(manager) = self.process_plugins.as_mut() {
+            let ids = manager.shutdown_all();
+            if !ids.is_empty() {
+                tracing::info!(instances = ?ids, "process plugins stopped");
+            }
+        }
         // 用空路径占位取出 context（StartupContext 无 Default，构造不触发 I/O）。
         let context = std::mem::replace(
             &mut self.context,
@@ -185,6 +208,26 @@ impl AppServices {
             }
         }
     }
+}
+
+/// 定位 `astra-plugin-host` 可执行文件（主进程与插件宿主同目录，或开发期 target/debug）。
+fn locate_plugin_host() -> Option<PathBuf> {
+    let exe_name = if cfg!(windows) {
+        "astra-plugin-host.exe"
+    } else {
+        "astra-plugin-host"
+    };
+    let current_exe = std::env::current_exe().ok()?;
+    let sibling = current_exe.parent()?.join(exe_name);
+    if sibling.is_file() {
+        return Some(sibling);
+    }
+    let debug_dir = current_exe
+        .parent()
+        .and_then(|p| p.parent())
+        .and_then(|p| p.parent())
+        .map(|workspace| workspace.join("target").join("debug").join(exe_name));
+    debug_dir.filter(|p| p.is_file())
 }
 
 /// 基于文件系统的插件私有存储（P4-05）。

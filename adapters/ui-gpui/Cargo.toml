@@ -19,6 +19,7 @@ astra-plugin-permissions = { workspace = true }
 astra-storage = { workspace = true }
 astra-workspace = { workspace = true }
 astra-plugin = { workspace = true }
+astra-plugin-process = { workspace = true }
 astra-command = { workspace = true }
 serde_json = { workspace = true }
 tracing = "0.1"

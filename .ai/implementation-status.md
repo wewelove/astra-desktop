@@ -35,7 +35,7 @@
 | P3 | 权限系统 | `implemented`（2026-12-28 P3-05/P3-08 完成） | `crates/astra-plugin-permissions` 29 单测。**P3-05 Shell Capability 对接已实现**：核实 gpui-shell 1.0.0 真实 `Capabilities` builder + `policy::set_default`，`shell_capability_for` 返回 6 项能力键；`adapters/ui-gpui/src/shell/capability_bridge.rs` 把 Astra 已批准授权映射为 `Capabilities`（deny-by-default，4 单测）。**P3-08 权限 UI 已实现**：`ui_model.rs` 纯数据模型（4 单测）+ `views/permissions.rs`（风险提示/批准/拒绝/撤销/状态提示+Shell 策略同步）+ 集成测试 2 项；主窗口挂载 `PermissionsView`。 |
 | P4 | Host API | `implemented`（2026-12-28 补齐全部首批 API） | `crates/astra-host-api`（HostApi trait + DefaultHostApi + 权限强制 + 版本兼容 + 调用限制，25 单测）与 ui-gpui `host_api.rs` 已实现。**全部 9 个规划 API 已注册：** getVersion/log（公开）、pluginGetInfo/commandExecute/storageGet/storageSet/workspaceGetCurrent/workspaceOpenPanel/eventSubscribe/notificationShow（受控，均经 `PermissionManager::check_with_audit`）。服务契约 `WorkspaceProvider`/`EventSubscriber`/`Notifier` 由 ui-gpui 注入真实实现（工作区纯 JSON 快照与面板记录、白名单事件订阅+上限、日志通知）；权限管理器跨调用共享（修复此前每次调用重置的问题）。`Permission` 枚举扩展 `notification.show`/`event.subscribe`。 |
 | P5 | Shell UI 插件与工作区集成 | `implemented`（2026-12-28 示例插件端到端确认） | `crates/astra-shell-ui`（19 单测）+ `panel_bridge`；**四个 P5 示例插件已在真实 Shell Runtime + Astra HostModule 下端到端验证**：`p5-hello-panel` JS View/按钮渲染与点击；`p5-workspace-inspector` `getVersion`/`pluginGetInfo` ok；`p5-command-demo` `commandExecute("demo.noop")` ok（补注册 `demo.noop`）；`p5-storage-demo` `storageSet`/`storageGet` ok。验证二进制 `apps/desktop/src/bin/p5-verify.rs`；报告 `docs/reports/p5-example-validation.md`。遗留：主窗口尚未装配 Shell 插件 Dock 面板（沿用 P0-05 JS DockArea PoC）；Windows D3D11 重绘延迟已知。 |
-| P6 | 独立进程插件与 IPC | `integration-ready`（Windows 单平台） | `crates/astra-plugin-process`（协议/传输/状态机/权限闸门/客户端，26 单测）+ `apps/plugin-host`（真实子进程主循环，e2e 2 通过）已实现，ADR（TCP loopback + token 握手）已记录于 `docs/architecture/ipc-adr.md`。**仅 Windows 实测**；macOS/Linux 传输未验证；未接入主应用启动流程。 |
+| P6 | 独立进程插件与 IPC | `implemented`（2026-12-29 主进程管理器接入） | `crates/astra-plugin-process` 28 单测 + 新增 `ProcessPluginManager`（`instance_id → plugin_id` 权威映射 + `IpcPermissionGate` + `ProcessSupervisor` + 真实 spawn/握手/请求/心跳/shutdown_all）；`apps/plugin-host/tests/e2e.rs` 3 项端到端通过（含未授权拒绝与授权请求）；`AppServices` 接入并定位 `astra-plugin-host`，退出时回收全部进程插件。遗留：仅 Windows 实测，macOS/Linux 传输未验证 |
 | P7 | 产品化与生态 | `integration-ready`（大量遗留） | 已完成：模板（`templates/`）、开发者 CLI（`apps/plugin-tools`）、安装/升级/回滚（`astra-plugin-install`，8 单测）、安全测试报告（含真实路径穿越漏洞修复）、CI 三平台、发布流程文档。**未完成：** 安装包生成与签名、性能基准（无目标设备/预算，未编造）、macOS/Linux 真机验收、插件管理 UI、在线市场/签名/供应链安全。 |
 
 ---
@@ -54,7 +54,7 @@
 | Astra Permission Manager | `implemented`（P3 完成） | 29 单测；P3-05 映射 + P3-08 UI 已落地，见 docs/architecture/permission-capability-and-ui.md |
 | Astra Host API | `implemented`（P4 完成） | —（P5 示例插件端到端确认） | `crates/astra-host-api` 25 单测；9 个 API 全部注册并接入真实服务，权限检查强制走共享 `PermissionManager` |
 | Shell UI Contribution | `implemented`（示例插件验证通过） | 19 单测 + panel_bridge；P5 示例端到端见 docs/reports/p5-example-validation.md |
-| Process Plugin | `integration-ready` | 跨平台验证 + 接入主应用 | 26 单测 + e2e 2；仅 Windows |
+| Process Plugin | `implemented`（Windows 实测） | 28 单测 + e2e 3（含主进程管理器与权限闸门）；已接入 `AppServices`；macOS/Linux 传输未实测 |
 | Windows 完整支持 | `integration-ready`（CI 编译/测试/release 通过；GUI 实测见 §4） | 跨平台 GUI 验收 | Windows 本地 GUI 与 CI 全通过 |
 | macOS 完整支持 | `integration-ready`（CI 全绿；无真机 GUI） | macOS GUI 验收 | CI run `52417388091` Check/Test/Lint + release build 均通过（macos-15-intel） |
 | Linux Wayland 支持 | `integration-ready`（CI 全绿；无 GUI） | Wayland 运行时单独验证 | Ubuntu CI run `52417388091` Check/Test/Lint + release build 通过 |
@@ -86,9 +86,9 @@
 | `crates/astra-plugin-permissions/` | ✅ 存在 | `implemented` | P3-01~P3-08：权限分类/声明/授权记录/策略检查/撤销/审计/Shell Capability 映射/UI 模型，29 单测，仅依赖 serde |
 | `crates/astra-host-api/` | ✅ 存在 | `implemented` | 25 单测；9 个 API + 权限强制 + 版本兼容 + 服务契约（WorkspaceProvider/EventSubscriber/Notifier） |
 | `crates/astra-shell-ui/` | ✅ 存在 | `implemented`（模块级） | 19 单测；端到端未验证 |
-| `crates/astra-plugin-process/` | ✅ 存在 | `implemented`（模块级） | 26 单测；仅 Windows |
+| `crates/astra-plugin-process/` | ✅ 存在 | `implemented` | 28 单测 + `ProcessPluginManager` 主进程管理；已接入 AppServices |
 | `crates/astra-plugin-install/` | ✅ 存在 | `implemented`（模块级） | 8 单测 + 安全测试 |
-| `apps/plugin-host/` | ✅ 存在 | `integration-ready` | e2e 2 通过；未接入主应用 |
+| `apps/plugin-host/` | ✅ 存在 | `implemented` | e2e 3 通过（含主进程管理器授权/回收） |
 | `apps/plugin-tools/` | ✅ 存在 | `implemented` | CLI：validate/check-api/check-permission/checksum |
 | `plugins/examples/` | ✅ 存在 | `implemented` | P0 四个插件已手动确认；p5-* 四个已端到端确认，见 `docs/reports/p5-example-validation.md` |
 | `templates/` | ✅ 存在 | `implemented` | shell-plugin / process-plugin 模板 |

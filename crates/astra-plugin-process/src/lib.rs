@@ -1,17 +1,19 @@
 #![allow(missing_docs)]
 
-//! Astra 独立进程插件 IPC 协议（P6-02）。
+//! Astra 独立进程插件 IPC 协议与主进程管理（P6-02、P6-03/04/05）。
 //!
-//! 传输无关：只定义消息、握手、版本协商、身份、请求/响应/事件/错误/关闭/心跳，
-//! 以及长度前缀帧与最大尺寸校验。不实现任何网络 I/O（ADR 见 docs/architecture/ipc-adr.md）。
+//! 协议层传输无关：定义消息、握手、版本协商、身份、请求/响应/事件/错误/关闭/心跳，
+//! 以及长度前缀帧与最大尺寸校验。传输与管理层实现 TCP loopback 真实子进程接入。
 //! 不依赖 GPUI / 平台 API，可独立单元测试。
 
 pub mod auth;
 pub mod host_client;
+pub mod manager;
 pub mod supervisor;
 pub mod transport;
 
 pub use auth::IpcPermissionGate;
+pub use manager::{ManagerError, ProcessPluginManager, RunningPlugin};
 pub use supervisor::{
     ProcessRecord, ProcessState, ProcessSupervisor, RestartPolicy, SupervisorAction,
 };

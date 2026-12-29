@@ -8,8 +8,10 @@
 
 use std::time::Duration;
 
+use astra_plugin_permissions::PermissionManager;
 use astra_plugin_process::host_client::PluginHostClient;
 use astra_plugin_process::transport::bind_loopback;
+use astra_plugin_process::{ManagerError, ProcessPluginManager, ProcessState, RestartPolicy};
 
 #[test]
 fn spawn_handshake_request_heartbeat_shutdown() {
@@ -53,4 +55,51 @@ fn spawn_with_unreachable_exe_fails_fast() {
         Duration::from_secs(1),
     );
     assert!(result.is_err());
+}
+
+#[test]
+fn manager_spawn_authorized_request_and_shutdown_all() {
+    let host_exe = std::path::Path::new(env!("CARGO_BIN_EXE_astra-plugin-host"));
+    let mut manager = ProcessPluginManager::new(host_exe);
+    let instance_id = manager
+        .spawn("com.astra.managed", RestartPolicy::Never)
+        .expect("spawn via manager");
+    assert_eq!(manager.identity_of(instance_id), Some("com.astra.managed"));
+    assert_eq!(
+        manager.supervisor().state_of(instance_id),
+        Some(ProcessState::Running)
+    );
+
+    let mut permissions = PermissionManager::new();
+    permissions.request_permission("com.astra.managed", "workspace.read", None::<String>);
+    permissions.approve("com.astra.managed", "workspace.read", None::<String>);
+
+    // 未授权能力被主进程权限闸门拒绝（不会发送到插件）。
+    let denied = manager.request(
+        instance_id,
+        "workspace.write",
+        serde_json::json!({}),
+        &mut permissions,
+    );
+    assert!(matches!(denied, Err(ManagerError::Permission(_))));
+
+    // 已授权能力返回受控纯数据。
+    let response = manager
+        .request(
+            instance_id,
+            "workspace.read",
+            serde_json::json!({ "path": "managed" }),
+            &mut permissions,
+        )
+        .expect("authorized request");
+    assert!(response.ok);
+    assert_eq!(
+        response.result.expect("result")["plugin_id"],
+        "com.astra.managed"
+    );
+
+    manager.heartbeat(instance_id).expect("heartbeat");
+    assert_eq!(manager.shutdown_all(), vec![instance_id]);
+    assert!(manager.identity_of(instance_id).is_none());
+    assert!(manager.running_instances().is_empty());
 }

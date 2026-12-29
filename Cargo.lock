@@ -519,6 +519,7 @@ dependencies = [
 name = "astra-plugin-host"
 version = "0.1.0"
 dependencies = [
+ "astra-plugin-permissions",
  "astra-plugin-process",
  "serde_json",
 ]
@@ -9321,6 +9322,7 @@ dependencies = [
  "astra-host-api",
  "astra-plugin",
  "astra-plugin-permissions",
+ "astra-plugin-process",
  "astra-shell-ui",
  "astra-storage",
  "astra-workspace",

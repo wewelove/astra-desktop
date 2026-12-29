@@ -767,6 +767,37 @@ mod tests {
     }
 
     #[test]
+    fn measure_startup_orchestration_duration() {
+        use std::time::Instant;
+        let root = TempRoot::new("perf-startup");
+        let mut samples = Vec::with_capacity(10);
+        for _ in 0..10 {
+            let context = StartupContext::new(root.path());
+            let start = Instant::now();
+            let context = match crate::run_startup(context) {
+                crate::StartupResult::Ready(c) => c,
+                crate::StartupResult::Failed { phase, error } => {
+                    panic!("startup failed at {phase:?}: {error}");
+                }
+            };
+            samples.push(start.elapsed());
+            match crate::run_shutdown(context) {
+                crate::ShutdownResult::Completed => {}
+                crate::ShutdownResult::Degraded { phase, error } => {
+                    panic!("shutdown degraded at {phase:?}: {error}");
+                }
+            }
+        }
+        samples.sort();
+        let median = samples[samples.len() / 2];
+        eprintln!(
+            "[perf] startup orchestration (diagnostics+config+storage+events+workspace+plugins, N=10): median={median:?} min={:?} max={:?}",
+            samples[0],
+            samples[samples.len() - 1]
+        );
+    }
+
+    #[test]
     fn startup_writes_log_file() {
         let root = TempRoot::new("logs");
         let context = StartupContext::new(root.path());

@@ -36,7 +36,7 @@
 | P4 | Host API | `implemented`（2026-12-28 补齐全部首批 API） | `crates/astra-host-api`（HostApi trait + DefaultHostApi + 权限强制 + 版本兼容 + 调用限制，25 单测）与 ui-gpui `host_api.rs` 已实现。**全部 9 个规划 API 已注册：** getVersion/log（公开）、pluginGetInfo/commandExecute/storageGet/storageSet/workspaceGetCurrent/workspaceOpenPanel/eventSubscribe/notificationShow（受控，均经 `PermissionManager::check_with_audit`）。服务契约 `WorkspaceProvider`/`EventSubscriber`/`Notifier` 由 ui-gpui 注入真实实现（工作区纯 JSON 快照与面板记录、白名单事件订阅+上限、日志通知）；权限管理器跨调用共享（修复此前每次调用重置的问题）。`Permission` 枚举扩展 `notification.show`/`event.subscribe`。 |
 | P5 | Shell UI 插件与工作区集成 | `implemented`（2026-12-28 示例插件端到端确认） | `crates/astra-shell-ui`（19 单测）+ `panel_bridge`；**四个 P5 示例插件已在真实 Shell Runtime + Astra HostModule 下端到端验证**：`p5-hello-panel` JS View/按钮渲染与点击；`p5-workspace-inspector` `getVersion`/`pluginGetInfo` ok；`p5-command-demo` `commandExecute("demo.noop")` ok（补注册 `demo.noop`）；`p5-storage-demo` `storageSet`/`storageGet` ok。验证二进制 `apps/desktop/src/bin/p5-verify.rs`；报告 `docs/reports/p5-example-validation.md`。遗留：主窗口尚未装配 Shell 插件 Dock 面板（沿用 P0-05 JS DockArea PoC）；Windows D3D11 重绘延迟已知。 |
 | P6 | 独立进程插件与 IPC | `implemented`（2026-12-29 主进程管理器接入） | `crates/astra-plugin-process` 28 单测 + 新增 `ProcessPluginManager`（`instance_id → plugin_id` 权威映射 + `IpcPermissionGate` + `ProcessSupervisor` + 真实 spawn/握手/请求/心跳/shutdown_all）；`apps/plugin-host/tests/e2e.rs` 3 项端到端通过（含未授权拒绝与授权请求）；`AppServices` 接入并定位 `astra-plugin-host`，退出时回收全部进程插件。遗留：仅 Windows 实测，macOS/Linux 传输未验证 |
-| P7 | 产品化与生态 | `integration-ready`（大量遗留） | 已完成：模板（`templates/`）、开发者 CLI（`apps/plugin-tools`）、安装/升级/回滚（`astra-plugin-install`，8 单测）、安全测试报告（含真实路径穿越漏洞修复）、CI 三平台、发布流程文档。**未完成：** 安装包生成与签名、性能基准（无目标设备/预算，未编造）、macOS/Linux 真机验收、插件管理 UI、在线市场/签名/供应链安全。 |
+| P7 | 产品化与生态 | `integration-ready`（性能基线已测量，安装包/真机 GUI 待完成） | 已完成：模板、开发者 CLI（`apps/plugin-tools`）、安装/升级/回滚（`astra-plugin-install`，8 单测）、安全测试报告、三平台 CI 全绿（`52417388091` / `52425973199`）、发布流程文档、**性能基线真实测量**（release 体积 22.61/0.37/0.30 MiB、启动编排中位数 6.37 ms、IPC 往返中位数 77.5 µs/p95 91.6 µs，见 `docs/reports/performance-baseline.md`；未设阈值）。**未完成：** 安装包生成与签名、目标设备/性能预算、macOS/Linux 真机 GUI 验收、在线市场/签名/供应链安全。 |
 
 ---
 
@@ -132,7 +132,7 @@
 | crate 命名偏离 | ✅ 已记录（2026-12-28） | 详见 `.ai/project-context.md` §4（规则 E 偏离记录） |
 | 跨平台真机 | 🟡 中 | CI 编译/测试/release 三平台均通过；GUI 运行时（macOS 真机、Linux Wayland/X11）未验证 |
 | ~~clippy 警告~~ | ✅ 已解决（2026-12-28） | registry.rs:372 unused_mut 已修复，clippy 0 警告 |
-| 安装包/签名/性能基准 | 🟢 低 | P7 遗留，需目标设备与预算 |
+| 安装包/签名/目标设备预算 | 🟢 低 | P7 遗留；性能基线已测量但未设阈值，需目标设备与预算 |
 
 ---
 
